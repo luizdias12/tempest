@@ -42,7 +42,7 @@
     </main>
 
     <?php partial('footer'); ?>
-    <?php partial('vivi'); ?>
+    <?php partial('vivi', ['temporadaNatal' => $temporadaNatal]); ?>
 
     <?php if ($temporadaNatal): ?>
         <?php if ($modoAurora): ?>

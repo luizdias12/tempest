@@ -1,5 +1,5 @@
 <?php
-$viviAvatar = asset('img/vivi.jpg');
+$viviAvatar = asset(!empty($temporadaNatal) ? 'img/vivi-natal.jpg' : 'img/vivi.jpg');
 ?>
 <!-- Botão flutuante -->
 <button id="chat-toggle" type="button" aria-label="Abrir assistente Vivi" aria-expanded="false" aria-controls="chat-window">
