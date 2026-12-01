@@ -81,11 +81,17 @@ class DocModel
                     SELECT 1 FROM doc_acesso a
                     WHERE a.cpf = :cpf AND a.id_doc = doc.id_doc
                 )) AS novo,
-                (EXISTS (
-                    SELECT 1 FROM doc_acesso a
-                    WHERE a.cpf = :cpf AND a.id_doc = doc.id_doc
-                    AND a.id_versao < doc.id_versao_atual
-                )) AS atualizado
+                (
+                    EXISTS (
+                        SELECT 1 FROM doc_acesso a
+                        WHERE a.cpf = :cpf AND a.id_doc = doc.id_doc
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM doc_acesso a
+                        WHERE a.cpf = :cpf AND a.id_doc = doc.id_doc
+                        AND a.id_versao >= doc.id_versao_atual
+                    )
+                ) AS atualizado
             FROM doc_documento doc
             JOIN doc_diretorio dir ON dir.id = doc.id_dir
             JOIN doc_versao v ON v.id = doc.id_versao_atual

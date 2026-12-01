@@ -132,6 +132,7 @@ class HelpdeskService
         if ($paraEmail === '') {
             $dados = HelpdeskModel::obterDadosNotificacao($id);
             $paraEmail = $dados['email_abertura'] ?? '';
+            $paraNome = $dados['nome'] ?? 'Usuário';
         }
 
         if ($paraEmail === '') {
@@ -143,13 +144,25 @@ class HelpdeskService
             $assunto = '(sem assunto)';
         }
 
-        $corpo = '<p>Olá!</p>'
-            . '<p>O seu chamado <strong>Nº ' . $id . '</strong> foi aberto.</p>'
+        if($dadosAbertura = HelpdeskModel::obterDadosAbertura($id)) {
+            $grupo = $dadosAbertura['grupo'] ?? '';
+            $subgrupo = $dadosAbertura['subgrupo'] ?? '';
+            $dataAbertura = date('d-m-Y H:i', strtotime($dadosAbertura['dt_abertura'])) ?? '-';
+        }
+
+        $corpo = '<p>Olá, ' . $paraNome . '</p>'
+            . '<p>Sua solicitação foi registrada com sucesso em nosso sistema de Helpdesk.</p>'
+            . '<p>Confira os dados do chamado:</p>'
             . '<ul>'
+            . '<li><strong>Número:</strong> ' . $id . '</li>'
             . '<li><strong>Assunto:</strong> ' . htmlspecialchars($assunto, ENT_QUOTES, 'UTF-8') . '</li>'
-            . '<li><strong>Situação:</strong> Em atendimento pela equipe de TI</li>'
+            . '<li><strong>Categoria:</strong> ' . htmlspecialchars($grupo, ENT_QUOTES, 'UTF-8') . ' > ' . htmlspecialchars($subgrupo, ENT_QUOTES, 'UTF-8') . '</li>'
+            . '<li><strong>Data de Abertura:</strong> ' . htmlspecialchars($dataAbertura, ENT_QUOTES, 'UTF-8') . '</li>'
+            . '<li><strong>Status:</strong> Aberto</li>'
             . '</ul>'
-            . '<p>Em caso de dúvidas, responda a este e-mail informando o número do chamado.</p>';
+            . '<p>Nossa equipe de TI realizará a análise da solicitação e dará andamento ao atendimento o mais breve possível.'
+            . '<p>Você poderá acompanhar o andamento do chamado e consultar eventuais atualizações diretamente pelo portal de Helpdesk.'
+            . '<p>Agradecemos pelo contato!</p>';
 
         MailService::enviar(
             $paraEmail,

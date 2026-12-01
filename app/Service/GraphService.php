@@ -103,22 +103,33 @@ class GraphService
 
     public static function anexos(string $mailbox, string $messageId): array
     {
-        try {
-            $response = self::client()->get(
-                'users/' . rawurlencode($mailbox) . '/messages/' . rawurlencode($messageId) . '/attachments',
-                [
-                    'query' => [
-                        '$select' => 'id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId',
-                    ],
-                ]
-            );
-            $data     = json_decode((string) $response->getBody(), true);
+        $anexos = [];
 
-            return $data['value'] ?? [];
+        try {
+            $client  = self::client();
+            $url     = 'users/' . rawurlencode($mailbox) . '/messages/' . rawurlencode($messageId) . '/attachments';
+            $options = [
+                'query' => [
+                    '$select' => 'id,name,contentType,size,isInline,microsoft.graph.fileAttachment/contentId',
+                ],
+            ];
+
+            for ($pagina = 0; $pagina < 100 && $url !== null; $pagina++) {
+                $response = $client->get($url, $options);
+                $data     = json_decode((string) $response->getBody(), true);
+
+                foreach ($data['value'] ?? [] as $anexo) {
+                    $anexos[] = $anexo;
+                }
+
+                $url     = $data['@odata.nextLink'] ?? null;
+                $options = [];
+            }
         } catch (Throwable $e) {
             Logger::exception($e);
-            return [];
         }
+
+        return $anexos;
     }
 
     public static function baixarAnexo(string $mailbox, string $messageId, string $attachmentId): ?string

@@ -11,12 +11,14 @@ use App\Core\Response;
 use App\Service\AuthService;
 use App\Service\FileService;
 use App\Service\FuncionarioService;
+use App\Service\HelpFilesService;
 use App\Service\GenericService;
 use App\Service\EmailHelpdeskService;
 use App\Service\HelpdeskService;
 use App\Service\HelpHistoricoService;
 use App\Service\MailService;
 use App\Service\LogService;
+use RuntimeException;
 use Throwable;
 
 class HelpdeskController extends BaseController
@@ -57,7 +59,7 @@ class HelpdeskController extends BaseController
             $historico = $open > 0 ? HelpHistoricoService::obterHistoricoHelpdesk($open, $this->cpfUsuarioAtual(), $isSuporte) : [];
             $contagemHistoricos = HelpHistoricoService::contagemHistoricos(array_column($result['data'], 'id'));
             $openCpf = $open > 0 ? HelpdeskService::obterCpfAbertura($open) : null;
-            $anexosAbertura = HelpHistoricoService::anexosAbertura(array_column($result['data'], 'id'));
+            $anexosAbertura = HelpHistoricoService::anexosAberturaTodos(array_column($result['data'], 'id'));
             $motivosCancelamento = GenericService::listaMotivosCancelamento();
 
             $andamentos = [];
@@ -292,23 +294,32 @@ class HelpdeskController extends BaseController
                 return;
             }
 
-            $upload = null;
+            $uploads = [];
 
-            if (!empty($request->file('helpAttach')['name'])) {
-                try {
-                    $upload = FileService::upload($request->file('helpAttach'));
-                } catch (Throwable $e) {
-                    Logger::exception($e);
+            try {
+                foreach (self::arquivosEnviados($request->file('helpAttach')) as $arquivo) {
+                    $enviado = FileService::upload($arquivo);
 
-                    AlertManager::add('error', $e->getMessage());
-                    redirect('/helpdesk/index');
-                    return;
+                    if ($enviado === null) {
+                        continue;
+                    }
+
+                    $enviado['nome'] = $arquivo['name'];
+                    $uploads[] = $enviado;
                 }
+            } catch (Throwable $e) {
+                Logger::exception($e);
+                self::descartarUploads($uploads);
+
+                AlertManager::add('error', $e->getMessage());
+                redirect('/helpdesk/index');
+                return;
             }
 
             $sla = HelpdeskService::obterSla($idgrupo, $idsubgrupo);
 
             if ($sla === null) {
+                self::descartarUploads($uploads);
                 AlertManager::add('error', 'Nenhum SLA configurado para o grupo/sub-grupo selecionado.');
                 redirect('/helpdesk/index');
                 return;
@@ -361,13 +372,11 @@ class HelpdeskController extends BaseController
 
             HelpdeskService::notificarAbertura($id, $cabProblema);
 
-            if ($upload !== null && $idHist !== null) {
-                try {
-                    HelpHistoricoService::atualizarFileStr($idHist, FileService::finalize($upload, $idHist));
-                } catch (Throwable $e) {
-                    Logger::exception($e);
+            if ($uploads !== [] && $idHist !== null) {
+                $falhas = self::salvarAnexos($id, (int) $idHist, $uploads);
 
-                    AlertManager::add('warning', 'Chamado aberto, mas o anexo não pôde ser salvo.');
+                if ($falhas !== []) {
+                    AlertManager::add('warning', 'Chamado aberto, mas os anexos não puderam ser salvos: ' . implode(', ', $falhas) . '.');
                 }
             }
 
@@ -442,7 +451,7 @@ class HelpdeskController extends BaseController
 
             $cpfAb = HelpdeskService::obterCpfAbertura($id);
 
-            if ($statusAtual !== 'A' && !empty($cpfAb) && $idUsu === $cpfAb) {
+            if (!empty($cpfAb) && $idUsu === $cpfAb) {
                 $status = 'PS';
                 HelpdeskService::atualizaStatusChamado($id, $status);
                 HelpdeskService::upsertHelpStatus($id, $status);
@@ -473,26 +482,40 @@ class HelpdeskController extends BaseController
                 $status = $statusAtual;
             }
 
-            $upload = null;
+            if ($status === 'A') {
+                $status = 'PS';
+                HelpdeskService::atualizaStatusChamado($id, $status);
+                HelpdeskService::upsertHelpStatus($id, $status);
+            }
 
-            if (!empty($request->file('helpAttach')['name'])) {
-                try {
-                    $upload = FileService::upload($request->file('helpAttach'));
-                } catch (Throwable $e) {
-                    Logger::exception($e);
+            $uploads = [];
 
-                    LogService::store([
-                        'nivel' => 'ERROR',
-                        'tipo' => 'FILE_UPLOAD',
-                        'modulo' => 'helpdesk',
-                        'acao' => 'registro_interacao',
-                        'mensagem' => $e->getMessage(),
-                        'contexto' => ['file' => $request->file('helpAttach')]
-                    ]);
+            try {
+                foreach (self::arquivosEnviados($request->file('helpAttach')) as $arquivo) {
+                    $enviado = FileService::upload($arquivo);
 
-                    $responder(false, $e->getMessage());
-                    return;
+                    if ($enviado === null) {
+                        continue;
+                    }
+
+                    $enviado['nome'] = $arquivo['name'];
+                    $uploads[] = $enviado;
                 }
+            } catch (Throwable $e) {
+                Logger::exception($e);
+                self::descartarUploads($uploads);
+
+                LogService::store([
+                    'nivel' => 'ERROR',
+                    'tipo' => 'FILE_UPLOAD',
+                    'modulo' => 'helpdesk',
+                    'acao' => 'registro_interacao',
+                    'mensagem' => $e->getMessage(),
+                    'contexto' => ['file' => $request->file('helpAttach')]
+                ]);
+
+                $responder(false, $e->getMessage());
+                return;
             }
 
             $idHist = HelpHistoricoService::registrarInteracao($id, $mensagem, $idUsu, $status, '', $privado);
@@ -506,21 +529,19 @@ class HelpdeskController extends BaseController
                 'contexto' => ['id' => $id, 'mensagem' => $mensagem, 'idUsu' => $idUsu, 'status' => $status, 'privado' => $privado]
             ]);
 
-            if ($upload !== null && $idHist !== null) {
-                try {
-                    HelpHistoricoService::atualizarFileStr($idHist, FileService::finalize($upload, $idHist));
-                } catch (Throwable $e) {
-                    Logger::exception($e);
+            if ($uploads !== [] && $idHist !== null) {
+                $falhas = self::salvarAnexos($id, (int) $idHist, $uploads);
 
+                if ($falhas !== []) {
                     LogService::store([
                         'nivel' => 'WARNING',
                         'tipo' => 'FILE_UPLOAD',
                         'modulo' => 'helpdesk',
                         'acao' => 'interacao_chamado',
-                        'mensagem' => "Interação registrada no chamado {$id}, mas o anexo não pôde ser salvo: " . $e->getMessage()
+                        'mensagem' => "Interação registrada no chamado {$id}, mas os anexos não puderam ser salvos: " . implode(', ', $falhas)
                     ]);
 
-                    $responder(true, 'Interação registrada, mas o anexo não pôde ser salvo.', $this->redirectBack($request, $id));
+                    $responder(true, 'Interação registrada, mas os anexos não puderam ser salvos: ' . implode(', ', $falhas) . '.', $this->redirectBack($request, $id));
                     return;
                 }
             }
@@ -702,5 +723,91 @@ class HelpdeskController extends BaseController
 
         self::$cpfCache = '';
         return '';
+    }
+
+    /**
+     * Normaliza $_FILES['helpAttach'] (arquivo único ou lista) em uma lista.
+     *
+     * @param mixed $arquivo
+     * @return list<array{name:string,type:string,tmp_name:string,error:int,size:int}>
+     */
+    private static function arquivosEnviados($arquivo): array
+    {
+        if (!is_array($arquivo) || !isset($arquivo['name'])) {
+            return [];
+        }
+
+        $nomes = is_array($arquivo['name']) ? $arquivo['name'] : [$arquivo['name']];
+
+        if (!is_array($arquivo['name'])) {
+            $arquivo = [
+                'name' => $nomes,
+                'type' => [$arquivo['type'] ?? ''],
+                'tmp_name' => [$arquivo['tmp_name'] ?? ''],
+                'error' => [$arquivo['error'] ?? UPLOAD_ERR_NO_FILE],
+                'size' => [$arquivo['size'] ?? 0],
+            ];
+        }
+
+        $lista = [];
+
+        foreach ($nomes as $i => $nome) {
+            $erro = (int) ($arquivo['error'][$i] ?? UPLOAD_ERR_NO_FILE);
+
+            if (trim((string) $nome) === '' || $erro === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+
+            $lista[] = [
+                'name' => (string) $nome,
+                'type' => (string) ($arquivo['type'][$i] ?? ''),
+                'tmp_name' => (string) ($arquivo['tmp_name'][$i] ?? ''),
+                'error' => $erro,
+                'size' => (int) ($arquivo['size'][$i] ?? 0),
+            ];
+        }
+
+        return $lista;
+    }
+
+    /**
+     * Remove arquivos temporários de uploads que não chegaram a ser finalizados.
+     *
+     * @param array<int, array{dir:string,safe:string,ext:string}> $uploads
+     */
+    private static function descartarUploads(array $uploads): void
+    {
+        foreach ($uploads as $upload) {
+            @unlink($upload['dir'] . $upload['safe'] . '.' . $upload['ext']);
+        }
+    }
+
+    /**
+     * Registra cada arquivo em help_files e finaliza o arquivo em disco.
+     *
+     * @param array<int, array{dir:string,safe:string,ext:string,nome:string}> $uploads
+     * @return string[] nomes dos arquivos que falharam
+     */
+    private static function salvarAnexos(int $idHelp, int $idHist, array $uploads): array
+    {
+        $falhas = [];
+
+        foreach ($uploads as $upload) {
+            try {
+                $idArquivo = HelpFilesService::registrar($idHelp, $idHist, $upload['nome']);
+
+                if ($idArquivo === null) {
+                    throw new RuntimeException('Falha ao registrar o anexo em help_files.');
+                }
+
+                HelpFilesService::atualizarFileStr($idArquivo, FileService::finalize($upload, $idArquivo));
+            } catch (Throwable $e) {
+                Logger::exception($e, ['help_id' => $idHelp, 'arquivo' => $upload['nome'] ?? '']);
+
+                $falhas[] = (string) ($upload['nome'] ?? 'Anexo');
+            }
+        }
+
+        return $falhas;
     }
 }

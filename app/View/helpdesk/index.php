@@ -145,7 +145,7 @@ use App\Service\HelpHistoricoService;
             <?php
             $pendentes = HelpHistoricoService::visualizacoesPendentes(array_column($chamados, 'id'));
             $atualizados = HelpHistoricoService::chamadosAtualizados(array_column($chamados, 'id'));
-            $anexosAbertura = HelpHistoricoService::anexosAbertura(array_column($chamados, 'id'));
+            $anexosAbertura = HelpHistoricoService::anexosAberturaTodos(array_column($chamados, 'id'));
             $possuiAnexo = HelpHistoricoService::possuiAnexo(array_column($chamados, 'id'));
             // dd($possuiAnexo);
             ?>
@@ -153,6 +153,13 @@ use App\Service\HelpHistoricoService;
                 $new = in_array($chamado['id'], $pendentes, true) ? 'Novo' : '';
                 $updated = in_array($chamado['id'], $atualizados, true) ? 'Atualizado' : '';
                 $file = in_array($chamado['id'], $possuiAnexo, true) ? '<i class="fa-solid fa-paperclip"></i>' : '';
+                $anexosChamado = array_map(
+                    static fn(array $arquivo): array => [
+                        'url' => handleAttach($arquivo['file_str'], (int) $chamado['id']),
+                        'nome' => $arquivo['nome'],
+                    ],
+                    $anexosAbertura[$chamado['id']] ?? []
+                );
             ?>
 
                 <tr data-row
@@ -178,7 +185,7 @@ use App\Service\HelpHistoricoService;
                     data-ramal="<?= $chamado['ramal'] !== '' ? htmlspecialchars($chamado['ramal']) : '-' ?>"
                     data-email="<?= $chamado['email'] !== '' ? htmlspecialchars($chamado['email']) : '-' ?>"
                     data-cpf-ab="<?= htmlspecialchars($chamado['cpf_ab'] ?? '') ?>"
-                    data-file-abertura="<?= handleAttach(htmlspecialchars($anexosAbertura[$chamado['id']]), $chamado['id']) ?>"
+                    data-file-abertura="<?= htmlspecialchars(json_encode($anexosChamado, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8') ?>"
                     data-dtview="<?= htmlspecialchars(!empty($chamado['dtview']) ? date('d-m-Y H:i', strtotime($chamado['dtview'])) : '-') ?>">
 
                     <td>
@@ -255,10 +262,10 @@ ob_start();
         <h4>Descrição</h4>
     </div>
     <pre data-field="desc-problema"></pre>
-    <p hidden data-file-abertura-wrap>
-        <strong>Anexo da abertura:</strong>
-        <a href="#" class="anexo-link" data-file-abertura-link download><i class="fa-solid fa-paperclip"></i> baixar</a>
-    </p>
+    <div hidden data-file-abertura-wrap>
+        <strong data-file-abertura-titulo>Anexo da abertura:</strong>
+        <div data-file-abertura-links></div>
+    </div>
     <table style="margin: 1rem 0;">
         <thead>
             <tr>
@@ -352,8 +359,8 @@ ob_start();
     <form method="POST" action="/helpdesk/interacao<?= $filtrosUrl !== '' ? '?' . $filtrosUrl : '' ?>" class="chamado-form" enctype="multipart/form-data">
         <input type="hidden" name="id" data-field="id">
         <textarea name="mensagem" rows="6" placeholder="Escreva uma interação no chamado..." required></textarea>
-        <label>Anexo (máx. 5 MB):
-            <input type="file" name="helpAttach" accept=".jpg,.jpeg,.png,.bmp,.gif,.webp,.pdf,.xls,.xlsx,.doc,.docx">
+        <label>Anexos (máx. 5 MB cada):
+            <input type="file" name="helpAttach[]" multiple accept=".jpg,.jpeg,.png,.bmp,.gif,.webp,.pdf,.xls,.xlsx,.doc,.docx">
         </label>
         <?php if ($isSuporte): ?>
             <label class="privado-toggle">
@@ -442,8 +449,8 @@ ob_start();
     <label>Descrição:
         <textarea name="desc_problema" rows="4" maxlength="3000" required placeholder="Descreva o problema..."></textarea>
     </label>
-    <label>Anexo (opcional, máx. 5 MB):
-        <input type="file" name="helpAttach" accept=".jpg,.jpeg,.png,.bmp,.gif,.webp,.pdf,.xls,.xlsx,.doc,.docx">
+    <label>Anexos (opcional, máx. 5 MB cada):
+        <input type="file" name="helpAttach[]" multiple accept=".jpg,.jpeg,.png,.bmp,.gif,.webp,.pdf,.xls,.xlsx,.doc,.docx">
     </label>
     <button type="submit" class="btn">Abrir chamado</button>
 </form>
@@ -689,7 +696,7 @@ ob_start();
                     var textarea = form.querySelector('textarea[name="mensagem"]');
                     if (textarea) textarea.value = '';
 
-                    var fileInput = form.querySelector('input[type="file"][name="helpAttach"]');
+                    var fileInput = form.querySelector('input[type="file"][name="helpAttach[]"]');
                     if (fileInput) fileInput.value = '';
 
                     var wrapper = form.querySelector('[data-anexo-status]');
@@ -817,19 +824,29 @@ ob_start();
         }
     }
 
-    function atualizarAnexo(form, fileInput, file) {
+    function atualizarAnexo(form, fileInput) {
         var label = fileInput.closest('label');
         var destino = label ? label.parentNode : fileInput.parentNode;
         var wrapper = form.querySelector('[data-anexo-status]');
         if (wrapper) wrapper.remove();
 
+        var files = fileInput.files || [];
+        if (files.length === 0) return;
+
         wrapper = document.createElement('div');
         wrapper.setAttribute('data-anexo-status', '');
-        wrapper.style.cssText = 'display:flex;align-items:center;gap:8px;font-size:12px;color:#83e6e6;margin-top:6px;';
+        wrapper.style.cssText = 'display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;font-size:12px;color:#83e6e6;margin-top:6px;';
         destino.insertBefore(wrapper, label ? label.nextSibling : fileInput.nextSibling);
 
         var texto = document.createElement('span');
-        texto.textContent = 'Anexo: ' + file.name + ' (' + (file.size / 1024).toFixed(0) + ' KB)';
+        texto.style.cssText = 'flex:1;min-width:200px;word-break:break-word;';
+
+        var nomes = [];
+        for (var i = 0; i < files.length; i++) {
+            nomes.push(files[i].name + ' (' + Math.round(files[i].size / 1024) + ' KB)');
+        }
+
+        texto.textContent = (files.length === 1 ? 'Anexo: ' : files.length + ' anexos: ') + nomes.join(', ');
 
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -854,43 +871,55 @@ ob_start();
         var form = target.closest('form');
         if (!form) return;
 
-        var fileInput = form.querySelector('input[type="file"][name="helpAttach"]');
+        var fileInput = form.querySelector('input[type="file"][name="helpAttach[]"]');
         if (!fileInput) return;
 
-        var file = files[0];
-        var aceitos = ['jpg', 'jpeg', 'png', 'bmp', 'pdf', 'xls', 'xlsx', 'doc', 'docx'];
-        var ext = (file.name.split('.').pop() || '').toLowerCase();
+        var aceitos = ['jpg', 'jpeg', 'png', 'bmp', 'gif', 'webp', 'pdf', 'xls', 'xlsx', 'doc', 'docx'];
+        var dt = new DataTransfer();
 
-        if (aceitos.indexOf(ext) === -1) {
-            alert('Anexo: extensão não permitida (' + file.name + ')');
-            e.preventDefault();
-            return;
+        if (fileInput.files) {
+            for (var i = 0; i < fileInput.files.length; i++) {
+                dt.items.add(fileInput.files[i]);
+            }
         }
 
-        if (file.size > 5 * 1024 * 1024) {
-            alert('Anexo: arquivo excede 5 MB (' + file.name + ')');
-            e.preventDefault();
-            return;
+        var adicionados = 0;
+
+        for (var j = 0; j < files.length; j++) {
+            var file = files[j];
+            var ext = (file.name.split('.').pop() || '').toLowerCase();
+
+            if (aceitos.indexOf(ext) === -1) {
+                alert('Anexo: extensão não permitida (' + file.name + ')');
+                continue;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                alert('Anexo: arquivo excede 5 MB (' + file.name + ')');
+                continue;
+            }
+
+            dt.items.add(file);
+            adicionados++;
         }
+
+        if (adicionados === 0) return;
 
         e.preventDefault();
 
-        var dt = new DataTransfer();
-        dt.items.add(file);
         fileInput.files = dt.files;
-
-        atualizarAnexo(form, fileInput, file);
+        atualizarAnexo(form, fileInput);
     });
 
     document.addEventListener('change', function(e) {
         var input = e.target;
-        if (!input || input.type !== 'file' || input.name !== 'helpAttach') return;
+        if (!input || input.type !== 'file' || input.name !== 'helpAttach[]') return;
 
         var form = input.closest('form');
         if (!form) return;
 
         if (input.files && input.files.length > 0) {
-            atualizarAnexo(form, input, input.files[0]);
+            atualizarAnexo(form, input);
         } else {
             var wrapper = form.querySelector('[data-anexo-status]');
             if (wrapper) wrapper.remove();
@@ -1008,14 +1037,42 @@ ob_start();
 
         var anexoWrap = modal.querySelector('[data-file-abertura-wrap]');
         if (anexoWrap) {
-            var anexoFile = row.getAttribute('data-file-abertura');
-            if (anexoFile) {
-                anexoWrap.hidden = false;
-                var anexoLink = modal.querySelector('[data-file-abertura-link]');
-                if (anexoLink) anexoLink.href = anexoFile;
-            } else {
-                anexoWrap.hidden = true;
+            var anexos = [];
+            var anexoRaw = row.getAttribute('data-file-abertura');
+
+            if (anexoRaw) {
+                try {
+                    anexos = JSON.parse(anexoRaw) || [];
+                } catch (err) {
+                    anexos = [];
+                }
             }
+
+            var anexoLinks = modal.querySelector('[data-file-abertura-links]');
+            if (anexoLinks) {
+                anexoLinks.innerHTML = '';
+
+                for (var i = 0; i < anexos.length; i++) {
+                    var pAnexo = document.createElement('p');
+                    var aAnexo = document.createElement('a');
+                    aAnexo.href = anexos[i].url;
+                    aAnexo.className = 'anexo-link';
+                    aAnexo.setAttribute('download', '');
+                    var iconeAnexo = document.createElement('i');
+                    iconeAnexo.className = 'fa-solid fa-paperclip';
+                    aAnexo.appendChild(iconeAnexo);
+                    aAnexo.appendChild(document.createTextNode(' ' + (anexos[i].nome || 'Anexo')));
+                    pAnexo.appendChild(aAnexo);
+                    anexoLinks.appendChild(pAnexo);
+                }
+            }
+
+            var anexoTitulo = modal.querySelector('[data-file-abertura-titulo]');
+            if (anexoTitulo) {
+                anexoTitulo.textContent = anexos.length > 1 ? 'Anexos da abertura:' : 'Anexo da abertura:';
+            }
+
+            anexoWrap.hidden = anexos.length === 0;
         }
 
         var list = modal.querySelector('.historico-list');

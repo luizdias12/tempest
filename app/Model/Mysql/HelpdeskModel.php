@@ -145,10 +145,22 @@ class HelpdeskModel
     public static function obterDadosNotificacao(int $id): ?array
     {
         return DB::first("
-            SELECT h.cab_problema, u.email AS email_abertura
+            SELECT h.cab_problema, u.email AS email_abertura, f.nome
             FROM helpdesk h
             LEFT JOIN usuarios u ON u.cpf = h.cpf_ab
+            LEFT JOIN func f ON f.cpf = h.cpf_ab
             WHERE h.id = :id
+        ", ['id' => $id], 'mysql');
+    }
+
+    public static function obterDadosAbertura(int $id): ?array
+    {
+        return DB::first("
+            SELECT h.id, h.idgrupo, g.descricao as grupo, h.idsubgrupo, s.descricao as subgrupo, h.dt_abertura
+            FROM helpdesk h 
+            inner join grupo g on g.id_grupo = h.idgrupo
+            inner join subgrupo s on s.id = h.idsubgrupo
+            where h.id = :id
         ", ['id' => $id], 'mysql');
     }
 

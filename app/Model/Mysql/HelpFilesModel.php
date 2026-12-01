@@ -113,4 +113,44 @@ class HelpFilesModel
 
         return $resultado;
     }
+
+    /**
+     * Todos os arquivos da abertura de cada chamado, via help_files.
+     *
+     * @param int[] $helpIds
+     * @return array<int, list<array{file_str:string,nome:string}>>
+     */
+    public static function anexosAberturaTodos(array $helpIds): array
+    {
+        if (empty($helpIds)) {
+            return [];
+        }
+
+        $ids = implode(',', array_map('intval', $helpIds));
+
+        $rows = DB::select("
+            SELECT hf.id_help, hf.file_str, hf.nome
+            FROM help_files hf
+            JOIN help_hist h ON h.id_hist = hf.id_hist
+            WHERE hf.file_str <> ''
+            AND hf.id_help IN ({$ids})
+            AND h.id_hist = (
+                SELECT MIN(h2.id_hist)
+                FROM help_hist h2
+                WHERE h2.id_help = hf.id_help
+            )
+            ORDER BY hf.id ASC
+        ", [], 'mysql');
+
+        $resultado = [];
+
+        foreach ($rows as $row) {
+            $resultado[(int) $row['id_help']][] = [
+                'file_str' => (string) $row['file_str'],
+                'nome' => (string) ($row['nome'] !== '' ? $row['nome'] : 'Anexo'),
+            ];
+        }
+
+        return $resultado;
+    }
 }

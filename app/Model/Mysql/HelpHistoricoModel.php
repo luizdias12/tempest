@@ -161,6 +161,62 @@ class HelpHistoricoModel
         return $resultado;
     }
 
+    /**
+     * Lista todos os anexos da abertura de cada chamado (help_files +
+     * fallback para help_hist.file_str), no formato [{file_str, nome}, ...].
+     *
+     * @param int[] $helpIds
+     * @return array<int, list<array{file_str:string,nome:string}>>
+     */
+    public static function anexosAberturaTodos(array $helpIds): array
+    {
+        if (empty($helpIds)) {
+            return [];
+        }
+
+        $ids = implode(',', array_map('intval', $helpIds));
+
+        $resultado = [];
+
+        $legados = DB::select("
+            SELECT h.id_help, h.file_str
+            FROM help_hist h
+            WHERE h.file_str <> ''
+            AND h.id_help IN ({$ids})
+            AND h.id_hist = (
+                SELECT MIN(h2.id_hist)
+                FROM help_hist h2
+                WHERE h2.id_help = h.id_help
+            )
+            ORDER BY h.id_hist ASC
+        ", [], 'mysql');
+
+        foreach ($legados as $row) {
+            $resultado[(int) $row['id_help']][] = [
+                'file_str' => (string) $row['file_str'],
+                'nome' => 'Anexo',
+            ];
+        }
+
+        foreach (HelpFilesModel::anexosAberturaTodos($helpIds) as $idHelp => $arquivos) {
+            foreach ($arquivos as $arquivo) {
+                $resultado[$idHelp][] = $arquivo;
+            }
+        }
+
+        foreach ($resultado as $idHelp => $arquivos) {
+            $unicos = [];
+
+            foreach ($arquivos as $arquivo) {
+                $unicos[$arquivo['file_str']] = $arquivo;
+            }
+
+            $resultado[$idHelp] = array_values($unicos);
+        }
+
+        return $resultado;
+    }
+
     public static function possuiAnexo(array $helpIds): array
     {
        if (empty($helpIds)) {

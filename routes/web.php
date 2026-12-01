@@ -3,6 +3,7 @@
 /** @var $router App\Core\Router */
 
 use App\Controller\AuthController;
+use App\Controller\BatidaController;
 use App\Controller\CarouselController;
 use App\Controller\ChatController;
 use App\Controller\ContatoController;
@@ -112,6 +113,11 @@ $router->group('/financ', function ($router) {
 $router->group('/unimed', function ($router) {
     $router->get('/', [UnimedController::class, 'indexView']);
     $router->get('/consulta', [UnimedController::class, 'consulta']);
+}, ['auth']);
+
+//BatidaController (espelho de ponto do funcionário)
+$router->group('/batidas', function ($router) {
+    $router->get('/', [BatidaController::class, 'indexView'], ['gestaoRole']);
 }, ['auth']);
 
 //EsocialController (visualização de dados do eSocial)

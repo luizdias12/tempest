@@ -104,6 +104,11 @@ $isProcesso = AuthService::hasPermission('gestao de processos');
                         <div class="sidebar-dropdown-menu">
                             <a href="/unimed"><i class="fa-solid fa-hospital"></i> Extrato Unimed</a>
                         </div>
+                        <?php if ($isSuporte || $isProcesso): ?>
+                            <div class="sidebar-dropdown-menu">
+                                <a href="/batidas"><i class="fa-solid fa-clock"></i> Batidas</a>
+                            </div>
+                        <?php endif; ?>
                     </div>
                     <div class="sidebar-dropdown">
                         <a href="#" class="sidebar-dropdown-toggle">

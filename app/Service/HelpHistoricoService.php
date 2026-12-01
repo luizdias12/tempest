@@ -46,6 +46,11 @@ class HelpHistoricoService
         return HelpHistoricoModel::anexosAbertura($helpIds);
     }
 
+    public static function anexosAberturaTodos(array $helpIds): array
+    {
+        return HelpHistoricoModel::anexosAberturaTodos($helpIds);
+    }
+
     public static function possuiAnexo(array $helpIds): array
     {
         return HelpHistoricoModel::possuiAnexo($helpIds);
