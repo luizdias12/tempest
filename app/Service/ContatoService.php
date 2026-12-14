@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Model\Mysql\ContatoModel;
+use App\Model\Mysql\FilialModel;
 
 class ContatoService
 {
@@ -22,9 +23,13 @@ class ContatoService
     /**
      * @return array<int, array<string, mixed>>
      */
-    public static function buscarPorNomeSetor(string $nome, ?string $setor = null, int $limite = 200): array
-    {
-        return ContatoModel::buscarPorNomeSetor($nome, $setor, $limite);
+    public static function buscarPorNomeSetor(
+        string $nome,
+        ?string $setor = null,
+        ?string $filial = null,
+        int $limite = 200
+    ): array {
+        return ContatoModel::buscarPorNomeSetor($nome, $setor, $filial, $limite);
     }
 
     /**
@@ -33,5 +38,13 @@ class ContatoService
     public static function listarSetores(): array
     {
         return ContatoModel::listarSetores();
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public static function listarFiliais(): array
+    {
+        return FilialModel::all() ?? [];
     }
 }

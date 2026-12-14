@@ -80,12 +80,16 @@ class ContatoModel
     }
 
     /**
-     * Busca contatos ativos por nome e, opcionalmente, setor, para consultas da Vivi.
+     * Busca contatos ativos por nome e, opcionalmente, setor e filial, para consultas da Vivi.
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function buscarPorNomeSetor(string $nome, ?string $setor = null, int $limite = 200): array
-    {
+    public static function buscarPorNomeSetor(
+        string $nome,
+        ?string $setor = null,
+        ?string $filial = null,
+        int $limite = 200
+    ): array {
         $limite = max(1, min(200, $limite));
         $partes = array_values(array_filter(
             preg_split('/[^\p{L}\p{N}]+/u', $nome) ?: [],
@@ -103,10 +107,12 @@ class ContatoModel
                 'u.ramal',
                 'u.email',
                 'u.corporativo',
-                's.setor AS setor'
+                's.setor AS setor',
+                'fi.nome AS filial'
             )
             ->join('func f', 'f.cpf', '=', 'u.cpf')
             ->leftJoin('setor s', 's.id', '=', 'u.id_setor')
+            ->leftJoin('filial fi', 'fi.codgfilial', '=', 'u.filial_cad')
             ->where('u.ativo', 'S')
             ->whereGroup(function ($q) {
                 $q->where('u.ramal', '!=', '')
@@ -125,6 +131,10 @@ class ContatoModel
 
         if ($setor !== null && $setor !== '') {
             $query->where('s.setor', $setor);
+        }
+
+        if ($filial !== null && $filial !== '') {
+            $query->where('u.filial_cad', $filial);
         }
 
         return $query->get();

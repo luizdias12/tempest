@@ -500,20 +500,22 @@ disparada”. Para corrigir a escala, use `/comercial/gestao` (perfil comercial)
 Perguntas como “Qual o ramal do Luiz da TI?” também consultam o MySQL na hora:
 
 1. `ViviService` detecta pedidos de contato (`ramal`, `telefone`, `contato`, `e-mail`,
-   `busque por`, `quem é`) e extrai o nome e, quando presente, o setor
-   (`Luiz da TI`, `Ana Luiza Farace`, `Luiz da Silva`, `Rafael do comercial`).
-   Para verbos genéricos de busca, a consulta só dispara quando há um setor reconhecido;
-   acompanhamentos curtos (“e o ramal dele?”) usam a última pergunta com nome no histórico.
-2. `ContatoService::buscarPorNomeSetor()` consulta `usuarios` (`ativo='S'`), `func`
-   e `setor`, considerando apenas quem tem ramal, e-mail ou telefone corporativo.
+   `busque por`, `quem é`) e extrai o nome e, quando presente, o setor ou a filial
+   (`Luiz da TI`, `Ana Luiza Farace`, `Rafael do comercial`, `Laura na filial Arvoredo`).
+   Para verbos genéricos de busca, a consulta só dispara quando há um setor ou uma filial
+   reconhecida; acompanhamentos curtos (“e o ramal dele?”) usam a última pergunta com nome
+   no histórico.
+2. `ContatoService::buscarPorNomeSetor()` consulta `usuarios` (`ativo='S'`), `func`,
+   `setor` e `filial`, considerando apenas quem tem ramal, e-mail ou telefone corporativo.
    A comparação de nome é por palavra completa: “Luiz” não confunde com “Luiza”.
 3. O setor pode ser o nome exato de `setor` ou um apelido comum (`TI`, `tecnologia`,
-   `informática`, `suporte`, `RH`, `DP`, `financeiro`). Sem setor, a Vivi lista até
-   cinco resultados e pede o nome completo ou o setor para refinar.
+   `informática`, `suporte`, `RH`, `DP`, `financeiro`). A filial pode ser o nome exato
+   (`Arvoredo`) ou o código (`31`). Sem setor/filial, a Vivi lista até cinco resultados e
+   pede o nome completo, o setor ou a filial para refinar.
 4. Quando a pergunta é só de contato/ramal, `ViviDadosService::respostaDireta()` responde sem
    chamar a IA. Em perguntas mistas, o resultado entra no prompt como bloco **DADOS ATUAIS DO
-   SISTEMA**, com prioridade sobre o contexto indexado. O bloco mostra nome, setor, ramal,
-   telefone corporativo e e-mail; **CPF não é enviado**.
+   SISTEMA**, com prioridade sobre o contexto indexado. O bloco mostra nome, setor, filial,
+   ramal, telefone corporativo e e-mail; **CPF não é enviado**.
 
 Assim como a tela `/contatos`, a consulta é pública e funciona para visitantes anônimos.
 Como é consulta ao vivo, alterações feitas no perfil do usuário refletem imediatamente,

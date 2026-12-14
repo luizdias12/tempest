@@ -517,7 +517,8 @@ class AuthService
     public static function canManageComercial(): bool
     {
         return self::hasPermission('ti')
-            || self::getUserCpf() == '13262194646';
+            || self::getUserCpf() == '13262194646'
+            || self::getUserCpf() == '17828375662';
     }
 
     public static function isOwner(): bool

@@ -6,7 +6,6 @@ use App\Core\Alerts\AlertManager;
 use App\Core\BaseController;
 use App\Core\Logger;
 use App\Core\Request;
-use App\Core\Response;
 use App\Model\Mysql\ContatoModel;
 use App\Service\AuthService;
 use App\Service\DateTimeService;

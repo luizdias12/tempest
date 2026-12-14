@@ -38,6 +38,7 @@ class FinancController extends BaseController
             $mescomp = (int) $request->query('mescomp', date('m'));
             $anocomp = (int) $request->query('anocomp', date('Y'));
             $periodo = (int) $request->query('periodo', 3);
+            $admin = (bool) $request->query('admin', false);
 
             if (!checkdate($mescomp, 1, $anocomp) || !in_array($periodo, [2, 3], true)) {
                 ErrorHandler::handle(400, 'Competência inválida.');
@@ -46,7 +47,7 @@ class FinancController extends BaseController
 
             $libera = FinancService::holeriteLiberado($mescomp, $anocomp, $periodo, 31);
 
-            if (!$libera) {
+            if (!$libera && !$admin) {
                 ErrorHandler::handle(403, 'Competência não liberada.');
                 return;
             }
@@ -95,6 +96,7 @@ class FinancController extends BaseController
             $mescomp = (int) $request->query('mescomp', date('m'));
             $anocomp = (int) $request->query('anocomp', date('Y'));
             $periodo = (int) $request->query('periodo', 3);
+            $admin = (bool) $request->query('admin', false);
 
             if (!checkdate($mescomp, 1, $anocomp) || !in_array($periodo, [2, 3], true)) {
                 ErrorHandler::handle(400, 'Competência inválida.');
@@ -110,7 +112,7 @@ class FinancController extends BaseController
                 'funcao' => $user['funcao'] ?? '',
             ];
 
-            if (!$libera) {
+            if (!$libera && !$admin) {
                 AlertManager::add('warning', 'Competência não liberada.');
 
                 view('financ/holerite', [

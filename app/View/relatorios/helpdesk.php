@@ -27,6 +27,7 @@
     <table>
         <thead>
             <tr>
+                <th>#</th>
                 <th>Técnico</th>
                 <th>Resolvidos</th>
                 <th>Abertos</th>
@@ -38,8 +39,10 @@
                     <td colspan="3" class="historico-empty">Nenhum chamado encontrado.</td>
                 </tr>
             <?php endif; ?>
+            <?php $linha = 1; ?>
             <?php foreach ($registros as $registro): ?>
                 <tr<?= (int) $registro['resolvidos'] > 0 ? ' class="tr-resolvidos"' : '' ?>>
+                    <td><?= $linha++ ?></td>
                     <td><?= htmlspecialchars(initcap($registro['tecnico'])) ?></td>
                     <td><?= (int) $registro['resolvidos'] ?></td>
                     <td><?= (int) $registro['abertos'] ?></td>

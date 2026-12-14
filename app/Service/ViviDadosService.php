@@ -57,6 +57,7 @@ class ViviDadosService
     ];
 
     private static ?array $setoresCache = null;
+    private static ?array $filiaisCache = null;
 
     /**
      * Resposta determinística para consultas de dados estruturados.
@@ -327,15 +328,16 @@ class ViviDadosService
 
         $nome = $consulta['nome'];
         $setor = $consulta['setor'];
+        $filial = $consulta['filial_nome'];
         $contatos = $consulta['contatos'];
         $cabecalho = 'DADOS ATUAIS DO SISTEMA (consulta direta à base de contatos da intranet; '
             . 'informação pública exibida em /contatos):';
-        $filtroSetor = $setor !== null ? ' no setor ' . $setor : '';
+        $filtro = self::rotuloFiltroContato($setor, $filial);
 
         if (empty($contatos)) {
             return $cabecalho . "\n"
-                . 'Nenhum contato ativo encontrado para "' . $nome . '"' . $filtroSetor . '. '
-                . 'Peça o nome completo ou o setor para refinar a busca.';
+                . 'Nenhum contato ativo encontrado para "' . $nome . '"' . $filtro . '. '
+                . 'Peça o nome completo, o setor ou a filial para refinar a busca.';
         }
 
         $linhas = [$cabecalho];
@@ -343,8 +345,8 @@ class ViviDadosService
         if (count($contatos) === 1) {
             $linhas[] = 'Contato encontrado:';
         } else {
-            $linhas[] = 'Foram encontrados ' . count($contatos) . ' contatos' . $filtroSetor . '. '
-                . 'Se não for a pessoa certa, peça o nome completo ou o setor.';
+            $linhas[] = 'Foram encontrados ' . count($contatos) . ' contatos' . $filtro . '. '
+                . 'Se não for a pessoa certa, peça o nome completo, o setor ou a filial.';
         }
 
         foreach (array_slice($contatos, 0, 5) as $contato) {
@@ -352,7 +354,7 @@ class ViviDadosService
         }
 
         if (count($contatos) > 5) {
-            $linhas[] = 'Há mais resultados; peça o nome completo ou o setor para refinar.';
+            $linhas[] = 'Há mais resultados; peça o nome completo, o setor ou a filial para refinar.';
         }
 
         return implode("\n", $linhas);
@@ -371,12 +373,13 @@ class ViviDadosService
 
         $nome = $consulta['nome'];
         $setor = $consulta['setor'];
+        $filial = $consulta['filial_nome'];
         $contatos = $consulta['contatos'];
-        $filtroSetor = $setor !== null ? ' no setor ' . $setor : '';
+        $filtro = self::rotuloFiltroContato($setor, $filial);
 
         if (empty($contatos)) {
-            return 'Não encontrei nenhum contato ativo para "' . $nome . '"' . $filtroSetor . '. '
-                . 'Confira o nome ou informe também o setor.';
+            return 'Não encontrei nenhum contato ativo para "' . $nome . '"' . $filtro . '. '
+                . 'Confira o nome ou informe também o setor ou a filial.';
         }
 
         $linhas = [];
@@ -384,8 +387,8 @@ class ViviDadosService
         if (count($contatos) === 1) {
             $linhas[] = 'Encontrei este contato:';
         } else {
-            $linhas[] = 'Encontrei ' . count($contatos) . ' contatos' . $filtroSetor . '. '
-                . 'Se não for a pessoa certa, informe o nome completo ou o setor:';
+            $linhas[] = 'Encontrei ' . count($contatos) . ' contatos' . $filtro . '. '
+                . 'Se não for a pessoa certa, informe o nome completo, o setor ou a filial:';
         }
 
         foreach (array_slice($contatos, 0, 5) as $contato) {
@@ -393,7 +396,7 @@ class ViviDadosService
         }
 
         if (count($contatos) > 5) {
-            $linhas[] = 'Há mais resultados; informe o nome completo ou o setor para refinar.';
+            $linhas[] = 'Há mais resultados; informe o nome completo, o setor ou a filial para refinar.';
         }
 
         return implode("\n", $linhas);
@@ -401,7 +404,13 @@ class ViviDadosService
 
     /**
      * @param array<int, array{role: string, content: string}> $historico
-     * @return array{nome: string, setor: ?string, contatos: array<int, array<string, mixed>>}|null
+     * @return array{
+     *     nome: string,
+     *     setor: ?string,
+     *     filial: ?string,
+     *     filial_nome: ?string,
+     *     contatos: array<int, array<string, mixed>>
+     * }|null
      */
     private static function consultaContato(string $mensagem, array $historico = []): ?array
     {
@@ -431,7 +440,11 @@ class ViviDadosService
         }
 
         try {
-            $contatos = ContatoService::buscarPorNomeSetor($pedido['nome'], $pedido['setor']);
+            $contatos = ContatoService::buscarPorNomeSetor(
+                $pedido['nome'],
+                $pedido['setor'],
+                $pedido['filial']
+            );
         } catch (Throwable $e) {
             Logger::exception($e, ['servico' => 'ViviDadosService', 'etapa' => 'contato']);
 
@@ -456,6 +469,8 @@ class ViviDadosService
         return [
             'nome' => (string) $pedido['nome'],
             'setor' => $pedido['setor'],
+            'filial' => $pedido['filial'],
+            'filial_nome' => $pedido['filial_nome'],
             'contatos' => $contatos,
         ];
     }
@@ -680,7 +695,12 @@ class ViviDadosService
     }
 
     /**
-     * @return array{nome: ?string, setor: ?string}|null
+     * @return array{
+     *     nome: ?string,
+     *     setor: ?string,
+     *     filial: ?string,
+     *     filial_nome: ?string
+     * }|null
      */
     private static function extrairPedidoContato(string $mensagem): ?array
     {
@@ -712,38 +732,153 @@ class ViviDadosService
         }
 
         if ($capturado === null) {
-            return ['nome' => null, 'setor' => null];
+            return ['nome' => null, 'setor' => null, 'filial' => null, 'filial_nome' => null];
         }
 
         $texto = preg_replace('/[?!.,;]+/u', ' ', $capturado) ?? $capturado;
         $texto = preg_replace('/\b(por favor|obrigado|obrigada|valeu)\b.*$/iu', '', $texto) ?? $texto;
         $texto = trim(preg_replace('/\s+/u', ' ', $texto) ?? $texto);
+
+        $separado = self::separarFilial($texto);
+        $texto = $separado['texto'];
+        $filial = $separado['filial']['codigo'] ?? null;
+        $filialNome = $separado['filial']['nome'] ?? null;
+
         $partes = preg_split('/\s+/u', $texto) ?: [];
+        $nome = null;
+        $setor = null;
 
         for ($i = count($partes) - 1; $i >= 1; $i--) {
             if (!in_array(mb_strtolower($partes[$i - 1]), ['da', 'do', 'de', 'das', 'dos'], true)) {
                 continue;
             }
 
-            $nome = trim(implode(' ', array_slice($partes, 0, $i - 1)));
+            $nomeTexto = trim(implode(' ', array_slice($partes, 0, $i - 1)));
             $setorTexto = trim(implode(' ', array_slice($partes, $i)));
 
-            if ($nome === '' || $setorTexto === '') {
+            if ($nomeTexto === '' || $setorTexto === '') {
                 continue;
             }
 
-            $setor = self::resolverSetor($setorTexto);
+            $setorResolvido = self::resolverSetor($setorTexto);
 
-            if ($setor !== null) {
-                return ['nome' => self::limparNome($nome), 'setor' => $setor];
+            if ($setorResolvido !== null) {
+                $nome = self::limparNome($nomeTexto);
+                $setor = $setorResolvido;
+                break;
             }
         }
 
-        if (!$temContato) {
+        if ($nome === null) {
+            $nome = self::limparNome($texto);
+        }
+
+        if (!$temContato && $setor === null && $filial === null) {
             return null;
         }
 
-        return ['nome' => self::limparNome($texto), 'setor' => null];
+        return [
+            'nome' => $nome,
+            'setor' => $setor,
+            'filial' => $filial,
+            'filial_nome' => $filialNome,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     texto: string,
+     *     filial: ?array{codigo: string, nome: string}
+     * }
+     */
+    private static function separarFilial(string $texto): array
+    {
+        $padrao = '/\b(?:(?:na|no|da|do|de|em)\s+)?(?:filial|loja|unidade)'
+            . '\s+(?:n[º°o]?\s*)?(?:de\s+|da\s+|do\s+)?(.+)$/iu';
+
+        if (!preg_match($padrao, $texto, $m)) {
+            return ['texto' => $texto, 'filial' => null];
+        }
+
+        $filial = self::resolverFilial(trim($m[1]));
+
+        if ($filial === null) {
+            return ['texto' => $texto, 'filial' => null];
+        }
+
+        $restante = preg_replace($padrao, '', $texto, 1) ?? $texto;
+        $restante = trim(preg_replace('/\s+/u', ' ', $restante) ?? $restante);
+
+        return ['texto' => $restante, 'filial' => $filial];
+    }
+
+    /**
+     * @return array{codigo: string, nome: string}|null
+     */
+    private static function resolverFilial(string $texto): ?array
+    {
+        $texto = trim(preg_replace('/^(?:de|da|do|das|dos)\s+/iu', '', $texto) ?? $texto);
+        $termo = self::normalizarNome($texto);
+
+        if ($termo === '') {
+            return null;
+        }
+
+        $parciais = [];
+
+        foreach (self::filiaisContato() as $filial) {
+            $codigo = trim((string) ($filial['codgfilial'] ?? ''));
+            $nome = trim((string) ($filial['nome'] ?? ''));
+            $nomeNormalizado = self::normalizarNome($nome);
+
+            if ($codigo === '' || $nomeNormalizado === '') {
+                continue;
+            }
+
+            if ($nomeNormalizado === $termo || $codigo === $termo) {
+                return ['codigo' => $codigo, 'nome' => $nome];
+            }
+
+            if (preg_match('/(?:^|\s)' . preg_quote($termo, '/') . '(?:$|\s)/u', $nomeNormalizado)) {
+                $parciais[$codigo] = ['codigo' => $codigo, 'nome' => $nome];
+            }
+        }
+
+        return count($parciais) === 1 ? array_values($parciais)[0] : null;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private static function filiaisContato(): array
+    {
+        if (self::$filiaisCache !== null) {
+            return self::$filiaisCache;
+        }
+
+        try {
+            self::$filiaisCache = ContatoService::listarFiliais();
+        } catch (Throwable $e) {
+            Logger::exception($e, ['servico' => 'ViviDadosService', 'etapa' => 'filiais_contato']);
+            self::$filiaisCache = [];
+        }
+
+        return self::$filiaisCache;
+    }
+
+    private static function rotuloFiltroContato(?string $setor, ?string $filial): string
+    {
+        $filtros = [];
+
+        if ($setor !== null && $setor !== '') {
+            $filtros[] = 'no setor ' . $setor;
+        }
+
+        if ($filial !== null && $filial !== '') {
+            $filtros[] = 'na filial ' . $filial;
+        }
+
+        return $filtros === [] ? '' : ' ' . implode(' e ', $filtros);
     }
 
     private static function limparNome(string $nome): ?string
@@ -873,6 +1008,7 @@ class ViviDadosService
         }
 
         $setor = trim((string) ($contato['setor'] ?? ''));
+        $filial = trim((string) ($contato['filial'] ?? ''));
         $ramal = trim((string) ($contato['ramal'] ?? ''));
         $corporativo = trim((string) ($contato['corporativo'] ?? ''));
         $email = trim((string) ($contato['email'] ?? ''));
@@ -892,8 +1028,13 @@ class ViviDadosService
             $dados[] = 'e-mail ' . $email;
         }
 
+        $local = implode(' — ', array_filter([
+            $setor,
+            $filial !== '' ? 'filial ' . $filial : '',
+        ]));
+
         return '- ' . $nome
-            . ($setor !== '' ? ' — ' . $setor : '')
+            . ($local !== '' ? ' — ' . $local : '')
             . ' — ' . implode(', ', $dados);
     }
 

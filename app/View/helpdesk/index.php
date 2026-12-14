@@ -142,6 +142,11 @@ use App\Service\HelpHistoricoService;
             </tr>
         </thead>
         <tbody>
+            <?php if(empty($chamados)): ?>
+                <tr>
+                    <td colspan="12" class="text-center">Nao há chamados pendentes. 🙂</td>
+                </tr>
+            <?php endif; ?>
             <?php
             $pendentes = HelpHistoricoService::visualizacoesPendentes(array_column($chamados, 'id'));
             $atualizados = HelpHistoricoService::chamadosAtualizados(array_column($chamados, 'id'));
@@ -424,8 +429,8 @@ ob_start();
             <select name="idgrupo" id="novo-idgrupo" required>
                 <option value="">Selecione o grupo</option>
                 <?php foreach ($grupos as $grupo): ?>
-                    <?php if ($grupo['id_grupo'] === 13): ?>
-                        <option value="<?= htmlspecialchars($grupo['id_grupo']) ?>" disabled><?= htmlspecialchars($grupo['descricao'] . "(Somente Integração)") ?></option>
+                    <?php if ($grupo['id_grupo'] === 13 || ($grupo['id_grupo'] === 10 && !$isSuporte)): ?>
+                        <option value="<?= htmlspecialchars($grupo['id_grupo']) ?>" disabled><?= htmlspecialchars($grupo['descricao']) ?></option>
                     <?php else: ?>
                         <option value="<?= htmlspecialchars($grupo['id_grupo']) ?>"><?= htmlspecialchars($grupo['descricao']) ?></option>
                     <?php endif; ?>
