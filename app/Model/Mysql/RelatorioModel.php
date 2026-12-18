@@ -86,4 +86,32 @@ class RelatorioModel
             $rows
         );
     }
+
+    public static function pendentesHardware(): array
+    {
+        $sql = "
+            SELECT f2.nome as filial, g.descricao as grupo, s.descricao as subgrupo, COUNT(*) as total
+                from helpdesk h
+                inner join grupo g on g.id_grupo = h.idgrupo 
+                inner join subgrupo s on s.idgrupo = h.idgrupo and s.id = h.idsubgrupo
+                inner join func f on f.cpf = h.cpf and f.codfilial <> 31
+                inner join filial f2 on f2.filial_rm  = f.codfilial 
+                where h.status not in ('R', 'C')
+                and h.idgrupo = 2
+                group by f2.nome, g.descricao, s.descricao
+                order by f2.nome, s.descricao
+        ";
+
+        $rows = DB::select($sql, [], 'mysql');
+
+        return array_map(
+            static fn(array $r): array => [
+                'filial' => (string) $r['filial'],
+                'grupo' => (string) $r['grupo'],
+                'subgrupo' => (string) $r['subgrupo'],
+                'total' => (int) $r['total'],
+            ],
+            $rows
+        );
+    }
 }

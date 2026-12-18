@@ -10,4 +10,9 @@ class RelatorioService
     {
         return RelatorioModel::resolvidosPorTecnico($data);
     }
+
+    public static function pendentesHardware(): array
+    {
+        return RelatorioModel::pendentesHardware();
+    }
 }

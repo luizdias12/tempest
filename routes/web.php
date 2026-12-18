@@ -244,6 +244,9 @@ $router->group('/dashboards', function ($router) {
 $router->group('/relatorios', function ($router) {
     $router->get('/', [RelatorioController::class, 'indexView'], ['role']);
     $router->get('/helpdesk', [RelatorioController::class, 'helpdeskView'], ['role']);
+    $router->get('/pendentes-hardware', [RelatorioController::class, 'pendentesHardwareView'], ['role']);
+    $router->get('/pendentes-hardware/exportar', [RelatorioController::class, 'pendentesHardwareExport'], ['role']);
+    $router->get('/pendentes-hardware/pdf', [RelatorioController::class, 'pendentesHardwarePdf'], ['role']);
 }, ['auth']);
 
 /*----------------------------------- GRUPO /online (auth) -----------------------------------*/
