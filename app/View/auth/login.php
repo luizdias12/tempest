@@ -52,10 +52,10 @@
                 </button>
             </div>
 
-            <div class="login-links-row">
+            <!-- <div class="login-links-row">
                 <a href="/login/cadastro">Não possui acesso? <strong>Cadastre-se</strong></a>
                 <a href="/login/redefinir">Esqueceu a senha?</a>
-            </div>
+            </div> -->
 
             <div class="login-divider"></div>
 

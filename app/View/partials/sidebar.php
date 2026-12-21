@@ -147,6 +147,9 @@ $isProcesso = AuthService::hasPermission('gestao de processos');
                                 <a href="/sla/gestao"><i class="fa-solid fa-clock"></i> Gestão de SLA</a>
                             </div>
                         <?php endif; ?>
+                        <?php if (AuthService::isOwner()): ?>
+                            <a href="/debug/troca-usuario"><i class="fa-solid fa-user-secret"></i> Secreto</a>
+                        <?php endif; ?>
                     </div>
                 <?php endif; ?>
             </div>

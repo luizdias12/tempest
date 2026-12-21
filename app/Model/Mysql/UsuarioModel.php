@@ -41,6 +41,14 @@ class UsuarioModel
             ->first();
     }
 
+    public static function getDadosLogin(string $cpf): array|null
+    {
+        return QueryBuilder::table('usuarios', 'mysql')
+            ->select('usuario', 'email', 'admin', 'suporte', 'ativo', 'bloqueado')
+            ->where('cpf', $cpf)
+            ->first();
+    }
+
     public static function perfil(string $cpf): array|null
     {
         return QueryBuilder::table('usuarios', 'mysql')

@@ -14,6 +14,7 @@ use App\Service\GenericService;
 use App\Service\LogService;
 use App\Service\MessageService;
 use App\Service\OnlineService;
+use App\Service\TrocaUsuarioService;
 use App\Service\UsuarioService;
 use RuntimeException;
 use Throwable;
@@ -506,5 +507,133 @@ class AuthController extends BaseController
 
             return $this->success($user->all());
         });
+    }
+
+    public function trocaUsuarioView(Request $request): void
+    {
+        view('debug/troca-usuario', [
+            'title' => 'Trocar usuário vigente',
+            'usuarioAtual' => AuthService::getUser(),
+            'estaTrocado' => TrocaUsuarioService::estaTrocado(),
+            'trocaInfo' => TrocaUsuarioService::infoTroca(),
+        ], 'layouts/simple');
+    }
+
+    public function trocarUsuarioDebug(Request $request): void
+    {
+        try {
+            $chave = (string) (
+                $request->input('debug_admin_key')
+                ?? $request->input('chave')
+                ?? $request->header('x-debug-admin-key', '')
+                ?? ''
+            );
+
+            if (!TrocaUsuarioService::podeTrocar($chave)) {
+                jsonResponse([
+                    'success' => false,
+                    'message' => 'Chave inválida ou sem permissão.',
+                    'data' => null,
+                ], 403);
+            }
+
+            $chapa = trim((string) $request->input('chapa', ''));
+
+            if ($chapa === '') {
+                jsonResponse([
+                    'success' => false,
+                    'message' => 'Informe a chapa.',
+                    'data' => null,
+                ], 400);
+            }
+
+            $usuario = TrocaUsuarioService::trocarPorChapa($chapa, $chave);
+
+            jsonResponse([
+                'success' => true,
+                'message' => 'Usuário vigente alterado.',
+                'data' => [
+                    'username' => $usuario['username'] ?? null,
+                    'name' => $usuario['name'] ?? null,
+                    'nomesocial' => $usuario['nomesocial'] ?? '',
+                    'chapa' => $usuario['chapa'] ?? null,
+                    'cpf' => $usuario['cpf'] ?? null,
+                    'funcao' => $usuario['funcao'] ?? null,
+                    'secao' => $usuario['secao'] ?? null,
+                    'permissoes' => $usuario['permissoes'] ?? [],
+                    'suporte' => $usuario['suporte'] ?? false,
+                    'admin' => $usuario['admin'] ?? 'N',
+                ],
+            ]);
+        } catch (RuntimeException $e) {
+            jsonResponse([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'data' => null,
+            ], $e->getCode() === 404 ? 404 : 400);
+        } catch (Throwable $e) {
+            Logger::exception($e);
+
+            jsonResponse([
+                'success' => false,
+                'message' => 'Erro ao trocar usuário.',
+                'data' => null,
+            ], 500);
+        }
+    }
+
+    public function restaurarUsuarioDebug(Request $request): void
+    {
+        try {
+            $chave = (string) (
+                $request->input('debug_admin_key')
+                ?? $request->input('chave')
+                ?? $request->header('x-debug-admin-key', '')
+                ?? ''
+            );
+
+            if (!TrocaUsuarioService::podeTrocar($chave)) {
+                jsonResponse([
+                    'success' => false,
+                    'message' => 'Chave inválida ou sem permissão.',
+                    'data' => null,
+                ], 403);
+            }
+
+            if (!TrocaUsuarioService::restaurar()) {
+                jsonResponse([
+                    'success' => false,
+                    'message' => 'Não há usuário anterior para restaurar.',
+                    'data' => null,
+                ], 400);
+            }
+
+            $usuario = AuthService::getUser() ?? [];
+
+            jsonResponse([
+                'success' => true,
+                'message' => 'Usuário vigente restaurado.',
+                'data' => [
+                    'username' => $usuario['username'] ?? null,
+                    'name' => $usuario['name'] ?? null,
+                    'nomesocial' => $usuario['nomesocial'] ?? '',
+                    'chapa' => $usuario['chapa'] ?? null,
+                    'cpf' => $usuario['cpf'] ?? null,
+                    'funcao' => $usuario['funcao'] ?? null,
+                    'secao' => $usuario['secao'] ?? null,
+                    'permissoes' => $usuario['permissoes'] ?? [],
+                    'suporte' => $usuario['suporte'] ?? false,
+                    'admin' => $usuario['admin'] ?? 'N',
+                ],
+            ]);
+        } catch (Throwable $e) {
+            Logger::exception($e);
+
+            jsonResponse([
+                'success' => false,
+                'message' => 'Erro ao restaurar usuário.',
+                'data' => null,
+            ], 500);
+        }
     }
 }

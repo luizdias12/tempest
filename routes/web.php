@@ -93,6 +93,11 @@ $router->group('/ti', function ($router) {
     $router->get('/teste', [FuncionarioController::class, 'testeView']);
 }, ['auth']);
 
+//Troca do usuário vigente para debug (pública, validada pela DEBUG_ADMIN_KEY)
+$router->get('/debug/troca-usuario', [AuthController::class, 'trocaUsuarioView']);
+$router->post('/debug/trocar-usuario', [AuthController::class, 'trocarUsuarioDebug']);
+$router->post('/debug/restaurar-usuario', [AuthController::class, 'restaurarUsuarioDebug']);
+
 //ComercialController (publico)
 $router->get('/comercial', [ComercialController::class, 'indexView']);
 

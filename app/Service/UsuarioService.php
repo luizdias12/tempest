@@ -129,6 +129,11 @@ class UsuarioService
         return UsuarioModel::getUsuario($cpf);
     }
 
+    public static function dadosLogin(string $cpf): array|null
+    {
+        return UsuarioModel::getDadosLogin($cpf);
+    }
+
     public static function perfil(string $cpf): array|null
     {
         return UsuarioModel::perfil($cpf);

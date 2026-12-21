@@ -77,16 +77,21 @@ class FuncionarioModel extends DB
             ->select(
                 'f.chapa',
                 'f.nome',
+                'p.nomesocial',
                 'f.codfilial',
                 'f.codsecao',
                 'f.codfuncao',
                 'fu.nome as funcao',
+                's.descricao as secao',
                 'f.dataadmissao',
                 'f.datademissao',
                 'f.tipodemissao',
-                'f.codsituacao'
+                'f.codsituacao',
+                'p.cpf as cpf'
             )
             ->join('pfuncao fu', 'fu.codigo', '=', 'f.codfuncao')
+            ->join('ppessoa p', 'p.codigo', '=', 'f.codpessoa')
+            ->join('psecao s', 's.codigo', '=', 'f.codsecao')
             ->where('f.chapa', '=', $chapa)
             ->first();
     }
