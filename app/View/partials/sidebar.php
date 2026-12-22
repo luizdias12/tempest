@@ -85,6 +85,9 @@ $isProcesso = AuthService::hasPermission('gestao de processos');
                             <a href="/funcionarios/admissoes"><i class="fa-solid fa-user-plus"></i> Admissões</a>
                         </div>
                         <div class="sidebar-dropdown-menu">
+                            <a href="/funcionarios/admissoes/checklist"><i class="fa-solid fa-clipboard-check"></i> Checklist de Admissões</a>
+                        </div>
+                        <div class="sidebar-dropdown-menu">
                             <a href="/esocial"><i class="fa-solid fa-display"></i> Painel de Eventos - RM</a>
                         </div>
                         <div class="sidebar-dropdown-menu">

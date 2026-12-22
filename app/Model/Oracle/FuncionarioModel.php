@@ -467,6 +467,17 @@ class FuncionarioModel extends DB
         ->get();
     }
 
+    public static function admissoesPorData(string $data): array
+    {
+        return DB::select("
+            SELECT f.chapa, f.nome, fi.vilnomefilial
+            FROM pfunc f
+            JOIN gfilial fi ON fi.codfilial = f.codfilial
+            WHERE f.dataadmissao = TO_DATE(:data, 'YYYY-MM-DD')
+            ORDER BY fi.vilnomefilial, f.nome
+        ", ['data' => $data]);
+    }
+
     public static function listAllFuncs(): array
     {
         return QueryBuilder::table('pfunc f')

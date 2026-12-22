@@ -5269,3 +5269,39 @@ td.valor {
     border-color: rgba(239, 68, 68, 0.6);
     color: #fca5a5;
 }
+
+/* ============ CHECKLIST DE ADMISSOES ============ */
+.btn-presenca-sim.ativo {
+    color: #047857;
+    background: #d1fae5;
+    border-color: #6ee7b7;
+}
+
+.btn-presenca-nao.ativo {
+    color: #b91c1c;
+    background: #fee2e2;
+    border-color: #fca5a5;
+}
+
+.btn-presenca:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.checklist-filtros {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.checklist-filtros-label {
+    font-weight: 600;
+    color: #495057;
+}
+
+.btn-filtro-status.ativo {
+    color: #1d4ed8;
+    background: #eff6ff;
+    border-color: #bfdbfe;
+}

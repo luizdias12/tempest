@@ -2,6 +2,7 @@
 
 /** @var $router App\Core\Router */
 
+use App\Controller\AdmissaoChecklistController;
 use App\Controller\AuthController;
 use App\Controller\BatidaController;
 use App\Controller\CarouselController;
@@ -149,6 +150,8 @@ $router->group('/funcionarios', function ($router) {
     $router->get('/index', [FuncionarioController::class, 'indexView'], ['role']);
     $router->get('/admissoes', [FuncionarioController::class, 'admissoesView'], ['esocial']);
     $router->get('/admissoes/json', [FuncionarioController::class, 'admissoesJson'], ['esocial']);
+    $router->get('/admissoes/checklist', [AdmissaoChecklistController::class, 'indexView'], ['esocial']);
+    $router->post('/admissoes/checklist/marcar', [AdmissaoChecklistController::class, 'marcar'], ['esocial']);
 
     //Rotina mensal de dependentes (PFDEPEND): zera INCSALFAM e marca CARTAOVACINA/FREQESCOLAR
     $router->get('/dependentes', [PfdependController::class, 'indexView'], ['rh']);
