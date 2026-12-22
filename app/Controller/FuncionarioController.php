@@ -62,8 +62,10 @@ class FuncionarioController extends BaseController
             $secao = $request->input('secao', $request->query('secao', ''));
             $situacao = $request->input('situacao', $request->query('situacao', ''));
             $nome = $request->input('nome', $request->query('nome', ''));
+            $chapa = $request->input('chapa', $request->query('chapa', ''));
+            $funcao = $request->input('funcao', $request->query('funcao', ''));
 
-            $result = FuncionarioService::ativos($page, $limit, $codfilial ?: null, $secao ?: null, $situacao ?: null, $nome ?: null);
+            $result = FuncionarioService::ativos($page, $limit, $codfilial ?: null, $secao ?: null, $situacao ?: null, $nome ?: null, $chapa ?: null, $funcao ?: null);
 
             view('funcionarios/index', [
                 'data' => $result['data'],
@@ -72,6 +74,8 @@ class FuncionarioController extends BaseController
                 'secao' => $secao,
                 'situacao' => $situacao,
                 'nome' => $nome,
+                'chapa' => $chapa,
+                'funcao' => $funcao,
                 'title' => 'Funcionários'
             ]);
         } catch (Throwable $e) {

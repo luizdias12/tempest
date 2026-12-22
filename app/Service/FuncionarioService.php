@@ -22,12 +22,14 @@ class FuncionarioService
         ?string $codfilial = null,
         ?string $secao = null,
         ?string $situacao = null,
-        ?string $nome = null
+        ?string $nome = null,
+        ?string $chapa = null,
+        ?string $funcao = null
     ): array {
         $page = max(1, $page);
         $limit = min(100, max(1, $limit));
 
-        return FuncionarioModel::ativos($page, $limit, $codfilial, $secao, $situacao, $nome);
+        return FuncionarioModel::ativos($page, $limit, $codfilial, $secao, $situacao, $nome, $chapa, $funcao);
     }
 
     public static function findByChapa(string $chapa): array|null

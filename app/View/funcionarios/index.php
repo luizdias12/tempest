@@ -4,12 +4,21 @@ use App\Service\FuncionarioService;
 use App\Service\SituacaoService;
 use App\Core\Logger;
 
+/**
+ * @var array $data
+ * @var array $meta
+ * @var string|null $filial
+ * @var string|null $secao
+ * @var string|null $situacao
+ * @var string|null $nome
+ * @var string|null $chapa
+ * @var string|null $funcao
+ */
+
 ?>
 
 <div class="filter-bar">
     <form method="GET" class="filter-form">
-        <!-- <label for="filial">Filial:</label>
-        <input type="text" id="filial" name="filial" value="<?= htmlspecialchars($filial ?? '') ?>" placeholder="Código da filial"> -->
         <label for="filial">Filial:</label>
         <?php 
             $filiais = FilialService::all();
@@ -18,12 +27,16 @@ use App\Core\Logger;
                     <option value="">Todas as filiais</option>
                     <?php foreach ($filiais as $fil): ?>
                         <option value="<?= htmlspecialchars($fil['codfilial']) ?>" <?= ($filial === $fil['codfilial']) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($fil['codfilial'] . " - " . initcap($fil['vilnomefilial'])) ?>
+                            <?= htmlspecialchars(initcap($fil['vilnomefilial']) . " - " . $fil['codfilial']) ?>
                         </option>
                     <?php endforeach; endif; ?>
                 </select>
         <label for="secao">Seção:</label>
-        <input type="text" id="secao" name="secao" value="<?= htmlspecialchars($secao ?? '') ?>" placeholder="Código da seção">
+        <input type="text" id="secao" name="secao" value="<?= htmlspecialchars($secao ?? '') ?>" placeholder="Código ou nome da seção">
+        <label for="funcao">Função:</label>
+        <input type="text" id="funcao" name="funcao" value="<?= htmlspecialchars($funcao ?? '') ?>" placeholder="Código ou nome da função">
+        <label for="chapa">Chapa:</label>
+        <input type="text" id="chapa" name="chapa" value="<?= htmlspecialchars($chapa ?? '') ?>" placeholder="Chapa do funcionário">
         <label for="nome">Nome:</label>
         <input type="text" id="nome" name="nome" value="<?= htmlspecialchars($nome ?? '') ?>" placeholder="Nome do funcionário">
         <label for="situacao">Situação:</label>
@@ -41,7 +54,7 @@ use App\Core\Logger;
         <button type="submit">Filtrar</button>       
         <?php
 
-        if (!empty($filial) || !empty($secao) || !empty($situacao) || !empty($nome)): ?>
+        if (!empty($filial) || !empty($secao) || !empty($situacao) || !empty($nome) || !empty($chapa) || !empty($funcao)): ?>
             <a href="?" class="btn-clear">Limpar filtro</a>
         <?php endif; ?>
     </form>
@@ -79,7 +92,7 @@ use App\Core\Logger;
                     <td><?= $usuario['cartidentidade'] ?></td>
                     <td><?= ($usuario['codfilial'] . " - " . initcap($usuario['filial'] ?? '')) ?></td>
                     <td><?= ($usuario['codsecao'] . " - " . initcap($usuario['secao'] ?? '')) ?></td>
-                    <td><?= !empty($usuario['funcao']) ? $usuario['funcao'] : '-' ?></td>
+                    <td><?= !empty($usuario['funcao']) ? ($usuario['codfuncao'] . " - " . $usuario['funcao']) : '-' ?></td>
                     <td>
                         <?php if (!empty($usuario['dataadmissao'])): ?>
                             <?php
@@ -135,7 +148,15 @@ use App\Core\Logger;
             <?php endforeach; ?>
         </tbody>
     </table>
-    <?= pagination($meta, null, array_filter(['filial' => $filial ?? '', 'secao' => $secao ?? '', 'situacao' => $situacao ?? '', 'nome' => $nome ?? ''])) ?>
+    <?= pagination($meta, null, array_filter(
+        [
+            'filial' => $filial ?? '',
+            'secao' => $secao ?? '',
+            'situacao' => $situacao ?? '',
+            'nome' => $nome ?? '',
+            'chapa' => $chapa ?? '',
+            'funcao' => $funcao ?? ''
+        ])) ?>
 </div>
 
 <script>

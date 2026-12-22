@@ -146,7 +146,9 @@ class FuncionarioModel extends DB
         ?string $codfilial = null,
         ?string $secao = null,
         ?string $situacao = null,
-        ?string $nome = null
+        ?string $nome = null,
+        ?string $chapa = null,
+        ?string $funcao = null
     ): ?array {
         $query = QueryBuilder::table('ppessoa p')
             ->select(
@@ -182,21 +184,31 @@ class FuncionarioModel extends DB
         }
 
         if (!empty($secao)) {
-            $query->where('f.codsecao', $secao);
+            $query->whereGroup(function ($q) use ($secao) {
+                $q->where('f.codsecao', $secao)
+                    ->whereLike('LOWER(s.descricao)', strtolower($secao), 'OR');
+            });
         }
 
         if (!empty($situacao)) {
             $query->where('f.codsituacao', $situacao);
         }
 
-        // if (!empty($nome)) {
-        //     $query->where('LOWER(p.nome)', 'LIKE', '%' . strtolower($nome) . '%');
-        // }
-
         if (!empty($nome)) {
             $query->whereGroup(function ($q) use ($nome) {
                 $q->whereLike('LOWER(p.nome)', strtolower($nome))
                     ->whereLike('LOWER(p.nomesocial)', strtolower($nome), 'OR');
+            });
+        }
+
+        if (!empty($chapa)) {
+            $query->where('f.chapa', $chapa);
+        }
+
+        if (!empty($funcao)) {
+            $query->whereGroup(function ($q) use ($funcao) {
+                $q->where('f.codfuncao', $funcao)
+                    ->whereLike('LOWER(fu.nome)', strtolower($funcao), 'OR');
             });
         }
 
